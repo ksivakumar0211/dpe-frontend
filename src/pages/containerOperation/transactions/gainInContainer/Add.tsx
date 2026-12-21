@@ -98,9 +98,9 @@ const Add: React.FC = () => {
     }
   };
 
-  const fetchEirData = async () => {
+  const fetchEirData = async (eir:any) => {
     try {
-      const url = "/get/eir";
+      const url = eir ? `/get/eir?eirNo=${encodeURIComponent(eir)}` : "/get/eir";
       const response = await apiRequest({ url: url, method: "GET" });
       if (response?.success) {
         const newUpdate = (response?.success || []).map((item: any) => ({
@@ -142,7 +142,7 @@ const Add: React.FC = () => {
 
   useEffect(() => {
     fetchChitNoData();
-    fetchEirData();
+    fetchEirData(null);
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -237,12 +237,16 @@ const Add: React.FC = () => {
 
   const handleSelectChange = (selectedOption: any, name: string) => {
     if (name === "eir") {
+      if(name)fetchEirData(selectedOption?.value)
       fetchVesselsData(selectedOption.data?.voyageNo);
       const containerValue = `${selectedOption?.data?.containerSize},${selectedOption?.data?.loadingStatus}`;
 
       const selectedContainer = containerStatusOption.find(
         (option) => option.value === containerValue,
       );
+
+      console.log("name : ", name)
+      console.log("value : ", selectedOption.value);
 
       setFormData((prev) => ({
         ...prev,
