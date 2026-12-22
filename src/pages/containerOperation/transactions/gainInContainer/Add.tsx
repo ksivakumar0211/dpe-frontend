@@ -121,7 +121,7 @@ const Add: React.FC = () => {
 
   const fetchVesselsData = async (voyageNo: any) => {
     try {
-      const url = `/get/vesselNo/${voyageNo}`;
+      const url = `/get/vesselNo?voyageNo=${voyageNo}`;
       const response = await apiRequest({ url: url, method: "GET" });
       if (response?.success) {
         const newUpdate = (response?.success || []).map((item: any) => ({
