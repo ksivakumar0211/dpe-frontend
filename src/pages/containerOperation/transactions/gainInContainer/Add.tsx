@@ -1,14 +1,13 @@
 import RowFormInputField from "@/components/Form/RowFormInputField";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { validationRequest, ValidationRules } from "@/utils/validationRequest";
 import { toast } from "react-toastify";
+import RowFormCreatableSelectField from "@/components/Form/RowFormCreatableSelectField";
 import RowFormSelectField from "@/components/Form/RowFormSelectField";
-import RowFormCheckField from "@/components/Form/RowFormCheckField";
-import CommonSelectModal from "@/components/CommonSelectModal";
+import RowFormTableSelectField from "@/components/Form/RowFormTableSelectField";
 import {
   containerStatusOption,
   fromLocationGateInOption,
-  gateInContainerOption,
   gateInOption,
   icdFcsOption,
   securityOption,
@@ -19,15 +18,88 @@ import {
 import { setBreadcrumbs } from "@/store/slice/bredCrumbs";
 import { useDispatch } from "react-redux";
 import { apiRequest } from "@/store/services/api";
-import { searchConfig } from "@/utils/commonHelper";
 import { useNavigate } from "react-router-dom";
+
 export interface Column {
   id: number;
   key: string;
   label: string;
 }
+
+const initial = {
+  chitNo: "",
+  txtInTime: "",
+  vehicleNo: "",
+  fromLocId: "",
+  fromLocationName: "",
+  locationName: "LOC/201",
+  locationCode: "",
+  impExpTrns: "",
+  beSbNo: "",
+  agentNames: "",
+  agentCode: "",
+  vesselNo: "",
+  vesselName: "",
+  voyageNumber: "",
+  shipperName: "",
+  localOrigin: "",
+  portName: "",
+  portCode: "",
+  weightmentFlag: "N",
+  securityWall: "I",
+  gateInThrough: "Road",
+  containerNo: "",
+  containerStatus: "20,Load",
+  cargoCode: "",
+  cargoName: "",
+  packages: "",
+  quantity: "",
+  linerCode: "",
+  linerName: "",
+  eir: "",
+  icdCfsFcs: "F",
+  hazardous: "N",
+  customsExamination: "Y",
+  shutOut: "N",
+  foriegnCostal: "",
+};
+
+// EIR select karne par jo fields auto-fill hoti hain
+const eirAutoFields = {
+  containerNo: initial.containerNo,
+  impExpTrns: initial.impExpTrns,
+  containerStatus: initial.containerStatus,
+  voyageNumber: initial.voyageNumber,
+  vehicleNo: initial.vehicleNo,
+  foriegnCostal: initial.foriegnCostal,
+  vesselNo: initial.vesselNo,
+  vesselName: initial.vesselName,
+};
+
+const codeNameColumns = [
+  { key: "code", label: "Code", width: "30%" },
+  { key: "name", label: "Name" },
+];
+const nameColumns = [{ key: "name", label: "Name" }];
+const linerColumns = [
+  { key: "partyCode", label: "Party Code", width: "30%" },
+  { key: "agentName", label: "Agent Name" },
+];
+
 const Add: React.FC = () => {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  const [formData, setFormData] = useState(initial);
+  const [errors, setErrors] = useState<Record<string, any>>({});
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [eirData, setEirData] = useState<any[]>([]);
+  const [vesselsData, setVesselsData] = useState<any[]>([]);
+  const [eirSearch, setEirSearch] = useState("");
+  const [eirLoading, setEirLoading] = useState(false);
+  const [eirRefresh, setEirRefresh] = useState(0); 
+  const eirFromList = useRef(false);
+
   useEffect(() => {
     dispatch(
       setBreadcrumbs([
@@ -38,119 +110,153 @@ const Add: React.FC = () => {
       ]),
     );
   }, [dispatch]);
-  const initial = {
-    chitNo: "",
-    txtInTime: "",
-    vehicleNo: "",
-    fromLocId: "",
-    fromLocationName: "",
-    locationName: "LOC/201",
-    locationCode: "",
-    impExpTrns: "",
-    beSbNo: "",
-    agentNames: "",
-    agentCode: "",
-    vesselNo: "",
-    vesselName: "",
-    voyageNumber: "",
-    shipperName: "",
-    localOrigin: "",
-    portName: "",
-    portCode: "",
-    weightmentFlag: "N",
-    securityWall: "I",
-    gateInThrough: "Road",
-    containerNo: "",
-    containerStatus: "20,Load",
-    cargoCode: "",
-    cargoName: "",
-    packages: "",
-    quantity: "",
-    linerCode: "",
-    linerName: "",
-    eir: "",
-    icdCfsFcs: "F",
-    hazardous: "N",
-    customsExamination: "Y",
-    shutOut: "N",
-    foriegnCostal: "",
-  };
-  const [formData, setFormData] = useState(initial);
 
-  const [errors, setErrors] = useState<Record<string, any>>({});
-  const [submitting, setSubmitting] = useState<boolean>(false);
-  const [eirData, setEirData] = useState([]);
-  const [vesselsData, setVesselsData] = useState([]);
   const fetchChitNoData = async () => {
     try {
-      const url = "/addGateIn";
-      const response = await apiRequest({ url: url, method: "GET" });
+      const response = await apiRequest({ url: "/addGateIn", method: "GET" });
       if (response?.chitNo) {
-        setFormData((prev: any) => ({
+        setFormData((prev) => ({
           ...prev,
-          chitNo: response?.chitNo,
-          txtInTime: response?.inTime,
+          chitNo: response.chitNo,
+          txtInTime: response.inTime,
         }));
       }
     } catch (error) {
       console.error(error);
-    } finally {
-    }
-  };
-
-  const fetchEirData = async (eir:any) => {
-    try {
-      const url = eir ? `/get/eir?eirNo=${encodeURIComponent(eir)}` : "/get/eir";
-      const response = await apiRequest({ url: url, method: "GET" });
-      if (response?.success) {
-        const newUpdate = (response?.success || []).map((item: any) => ({
-          value: item.eir,
-          label: item.eir,
-          data: item,
-        }));
-
-        console.log("newUpdate", newUpdate);
-
-        setEirData(newUpdate);
-      }
-    } catch (error) {
-      console.error(error);
-    } finally {
-    }
-  };
-
-  const fetchVesselsData = async (voyageNo: any) => {
-    try {
-      const url = `/get/vesselNo?voyageNo=${voyageNo}`;
-      const response = await apiRequest({ url: url, method: "GET" });
-      if (response?.success) {
-        const newUpdate = (response?.success || []).map((item: any) => ({
-          value: item.vesselNo,
-          label: item.vesselNo,
-          data: item,
-        }));
-
-        console.log("newUpdate", newUpdate);
-
-        setVesselsData(newUpdate);
-      }
-    } catch (error) {
-      console.error(error);
-    } finally {
     }
   };
 
   useEffect(() => {
     fetchChitNoData();
-    fetchEirData(null);
   }, []);
+ 
+  useEffect(() => {
+    let ignore = false;
+    const term = eirSearch.trim();
+
+    const timer = setTimeout(
+      async () => {
+        setEirLoading(true);
+        try {
+          const url = term
+            ? `/get/eir?eirNo=${encodeURIComponent(term)}`
+            : "/get/eir";
+          const response = await apiRequest({ url, method: "GET" });
+          if (!ignore) {
+            const incoming = (response?.success || []).map((item: any) => ({
+              value: item.eir,
+              label: item.eir,
+              data: item,
+            })); 
+            setEirData((prev) => {
+              const map = new Map(prev.map((o) => [o.value, o]));
+              incoming.forEach((o: any) => map.set(o.value, o));
+              return Array.from(map.values());
+            });
+          }
+        } catch (error) {
+          console.error(error);
+        } finally {
+          if (!ignore) setEirLoading(false);
+        }
+      },
+      term ? 500 : 0,
+    );
+
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [eirSearch, eirRefresh]); 
+  useEffect(() => {
+    const voyageNo = String(formData.voyageNumber || "").trim();
+    setVesselsData([]);
+    if (!voyageNo) return;
+
+    let ignore = false;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await apiRequest({
+          url: `/get/vesselNo?voyageNo=${encodeURIComponent(voyageNo)}`,
+          method: "GET",
+        });
+        if (!ignore && response?.success) {
+          setVesselsData(
+            response.success.map((item: any) => ({
+              value: item.vesselNo,
+              label: item.vesselNo,
+              data: item,
+            })),
+          );
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    }, 500);
+
+    return () => {
+      ignore = true;
+      clearTimeout(timer);
+    };
+  }, [formData.voyageNumber]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData((prevData) => ({
-      ...prevData,
-      [e.target.name]: e.target.value,
-    }));
-    setErrors({ ...errors, [e.target.name]: "" });
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+    setErrors((prev) => ({ ...prev, [name]: "" }));
+  };
+
+  const handleEirChange = (selectedOption: any) => {
+    const eir = selectedOption?.value ?? "";
+    const data = selectedOption?.data;
+
+    const wasFromList = eirFromList.current;
+    eirFromList.current = !!data;
+
+    setFormData((prev) => { 
+      const base = wasFromList ? { ...prev, ...eirAutoFields } : { ...prev };
+ 
+      if (!data) return { ...base, eir };
+
+      const containerValue = `${data.containerSize},${data.loadingStatus}`;
+      const container = containerStatusOption.find(
+        (option) => option.value === containerValue,
+      );
+
+      return {
+        ...base,
+        eir,
+        containerNo: data.containerNo || "",
+        impExpTrns: data.impExpTrans || "",
+        containerStatus: container?.value || "",
+        voyageNumber: data.voyageNo || "",
+        vehicleNo: data.vehicleNo || "",
+        foriegnCostal: data.foreignCoastalFlag || "",
+        vesselNo: "",
+        vesselName: "",
+      };
+    });
+    setErrors({});
+  };
+
+  const handleSelectChange = (selectedOption: any, name: string) => {
+    const value = selectedOption?.value ?? "";
+
+    if (name === "vesselNo") {
+      setFormData((prev) => { 
+        const wasFromList = vesselsData.some((v) => v.value === prev.vesselNo);
+        return {
+          ...prev,
+          vesselNo: value,
+          vesselName:
+            selectedOption?.data?.vesselName ??
+            (wasFromList ? "" : prev.vesselName),
+        };
+      });
+    } else {
+      setFormData((prev) => ({ ...prev, [name]: value }));
+    }
+    setErrors({});
   };
 
   const validationRules: ValidationRules = {
@@ -182,37 +288,39 @@ const Add: React.FC = () => {
     }
     setSubmitting(true);
     const payload = {
-      chitNo: formData?.chitNo,
-      vehicleNo: formData?.vehicleNo,
-      fromLocId: formData?.locationCode,
-      toLocId: formData?.locationName,
-      impExpTrns: formData?.impExpTrns,
-      beSbNo: formData?.beSbNo,
-      chAgentCode: formData?.agentCode,
-      vesselNo: formData?.vesselNo,
-      vesselName: formData?.vesselName,
-      voyageNo: formData?.voyageNumber,
-      shipperName: formData?.shipperName,
-      localOrigin: formData?.localOrigin,
-      portOfDestination: formData?.portCode,
-      weightmentFlag: formData?.weightmentFlag,
-      securityWall: formData?.securityWall,
-      gateInThrough: formData?.gateInThrough,
-      containerNo: formData?.containerNo,
-      containerStatus: formData?.containerStatus,
-      cargoName: formData?.cargoCode,
-      packages: formData?.packages,
-      quantity: formData?.quantity,
-      linerCode: formData?.linerCode,
-      linerName: formData?.linerName,
-      eir: formData?.eir,
-      icdCfsFcs: formData?.icdCfsFcs,
-      hazardous: formData?.hazardous,
-      customsExamination: formData?.customsExamination,
-      shutOut: formData?.shutOut,
-      foreignCoastalFlag: formData?.foriegnCostal,
+      chitNo: formData.chitNo,
+      vehicleNo: formData.vehicleNo,
+      fromLocId: formData.locationCode,
+      toLocId: formData.locationName,
+      impExpTrns: formData.impExpTrns,
+      beSbNo: formData.beSbNo,
+      chAgentCode: formData.agentCode,
+      vesselNo: formData.vesselNo,
+      vesselName: formData.vesselName,
+      voyageNo: formData.voyageNumber,
+      shipperName: formData.shipperName,
+      localOrigin: formData.localOrigin,
+      portOfDestination: formData.portCode,
+      weightmentFlag: formData.weightmentFlag,
+      securityWall: formData.securityWall,
+      gateInThrough: formData.gateInThrough,
+      containerNo: formData.containerNo,
+      containerStatus: formData.containerStatus,
+      cargoName: formData.cargoCode,
+      packages: formData.packages,
+      quantity: formData.quantity,
+      linerCode: formData.linerCode,
+      linerName: formData.linerName,
+      eir: formData.eir,
+      icdCfsFcs: formData.icdCfsFcs,
+      hazardous: formData.hazardous,
+      customsExamination: formData.customsExamination,
+      shutOut: formData.shutOut,
+      foreignCoastalFlag: formData.foriegnCostal,
     };
     try {
+      console.log("payloadpayloadpayload",payload)
+      return
       const resp = await apiRequest({
         url: "/gatein",
         method: "POST",
@@ -221,6 +329,10 @@ const Add: React.FC = () => {
       toast.success(resp.message, { position: "top-right", autoClose: 6000 });
       setFormData(initial);
       fetchChitNoData();
+      eirFromList.current = false;
+      setEirSearch("");
+      setEirData([]);  
+      setEirRefresh((n) => n + 1);
     } catch (err: any) {
       let apiError = "Something went wrong! Please try again.";
       if (err?.status === 422 && err?.data?.errors) {
@@ -234,50 +346,12 @@ const Add: React.FC = () => {
       setSubmitting(false);
     }
   };
-
-  const handleSelectChange = (selectedOption: any, name: string) => {
-    if (name === "eir") {
-      if(name)fetchEirData(selectedOption?.value)
-      fetchVesselsData(selectedOption.data?.voyageNo);
-      const containerValue = `${selectedOption?.data?.containerSize},${selectedOption?.data?.loadingStatus}`;
-
-      const selectedContainer = containerStatusOption.find(
-        (option) => option.value === containerValue,
-      );
-
-      console.log("name : ", name)
-      console.log("value : ", selectedOption.value);
-
-      setFormData((prev) => ({
-        ...prev,
-        [name]: selectedOption?.value || "",
-        ["containerNo"]: selectedOption.data?.containerNo,
-        ["impExpTrns"]: selectedOption.data?.impExpTrans,
-        ["containerStatus"]: selectedContainer?.value || "",
-        ["voyageNumber"]: selectedOption.data?.voyageNo,
-        ["vehicleNo"]: selectedOption.data?.vehicleNo,
-        ["foriegnCostal"]: selectedOption.data?.foreignCoastalFlag,
-      }));
-    } else if (name === 'vesselNo') {
-        setFormData((prev) => ({
-        ...prev,
-        [name]: selectedOption?.value || "",
-        ["vesselName"] : selectedOption.data?.vesselName
-      }));
-    } else setFormData((prev) => ({ ...prev, [name]: selectedOption?.value || "" }));
+ 
+  const setFields = (values: Partial<typeof initial>) => {
+    setFormData((prev) => ({ ...prev, ...values }));
     setErrors({});
   };
-  const [modal, setModal] = useState<boolean>(false);
-  const [config, setConfig] = useState<any>({});
 
-  const onChangeSelect = useCallback(async (field: any, query?: any) => {
-    setModal(true);
-    setErrors({});
-    const cfg = searchConfig[field];
-    cfg.search = query ? query : "";
-    setConfig(cfg);
-  }, []);
-  const navigate = useNavigate();
   return (
     <div
       className="_rkContentBorder container-fluid py-3"
@@ -298,7 +372,7 @@ const Add: React.FC = () => {
 
       <form onSubmit={handleFormSubmit}>
         <div className="row">
-          <RowFormSelectField
+          <RowFormCreatableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-9"
@@ -307,9 +381,10 @@ const Add: React.FC = () => {
             options={eirData}
             value={formData.eir}
             error={errors.eir}
-            onChange={handleSelectChange}
-            isLoading={false}
-            formData={formData}
+            onChange={handleEirChange}
+            onSearch={setEirSearch}
+            numberOnly
+            isLoading={eirLoading}
           />
           <RowFormInputField
             row="col-md-4"
@@ -347,7 +422,6 @@ const Add: React.FC = () => {
             required
             onChange={handleChange}
           />
-
           <RowFormSelectField
             row="col-md-4"
             col1="col-md-3"
@@ -361,19 +435,23 @@ const Add: React.FC = () => {
             isLoading={false}
             formData={formData}
           />
-          <RowFormCheckField
+          <RowFormTableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-9"
             label="From Location"
-            isDefault={true}
             name="fromLocationName"
-            inputValue={formData.fromLocationName}
+            url="/locations"
+            columns={codeNameColumns}
+            value={formData.fromLocationName}
             error={errors.fromLocationName}
             required
-            onChange={handleChange}
-            click={() =>
-              onChangeSelect("gateOutLocation", formData?.fromLocationName)
+            params={{ exclude: formData.locationName }}
+            onSelect={(item) =>
+              setFields({
+                fromLocationName: item?.name ?? "",
+                locationCode: item?.code ?? "",
+              })
             }
           />
           <RowFormSelectField
@@ -389,7 +467,6 @@ const Add: React.FC = () => {
             isLoading={false}
             formData={formData}
           />
-
           <RowFormInputField
             row="col-md-4"
             col1="col-md-3"
@@ -401,33 +478,41 @@ const Add: React.FC = () => {
             error={errors.beSbNo}
             onChange={handleChange}
           />
-          <RowFormCheckField
+          <RowFormTableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-9"
             label="CH Agent Name"
-            isDefault={true}
             name="agentNames"
-            inputValue={formData.agentNames}
+            url="/agents"
+            columns={codeNameColumns}
+            value={formData.agentNames}
             error={errors.agentNames}
             required
-            onChange={handleChange}
-            click={() => onChangeSelect("agent", formData.agentCode)}
+            onSelect={(item) =>
+              setFields({
+                agentNames: item?.name ?? "",
+                agentCode: item?.code ?? "",
+              })
+            }
           />
-          <RowFormCheckField
+          <RowFormTableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-8"
             label="Shipper"
-            isDefault={true}
             name="shipperName"
-            inputValue={formData.shipperName}
+            url="/shippers"
+            columns={nameColumns}
+            value={formData.shipperName}
             error={errors.shipperName}
-            onChange={handleChange}
-            click={() => onChangeSelect("shipper", formData.shipperName)}
+            onSelect={(item) =>
+              setFields({
+                shipperName: item?.name ?? "",
+              })
+            }
           />
-
-          <RowFormSelectField
+          <RowFormCreatableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-9"
@@ -438,15 +523,12 @@ const Add: React.FC = () => {
             error={errors.vesselNo}
             onChange={handleSelectChange}
             options={vesselsData}
-            isLoading={false}
-            formData={formData}
           />
           <RowFormInputField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-6"
             label="Vessel Name"
-            isDefault={true}
             name="vesselName"
             inputValue={formData.vesselName}
             error={errors.vesselName}
@@ -457,13 +539,11 @@ const Add: React.FC = () => {
             col1="col-md-3"
             col2="col-md-6"
             label="Voyage No"
-            isDefault={true}
             name="voyageNumber"
             inputValue={formData.voyageNumber}
             error={errors.voyageNumber}
             onChange={handleChange}
           />
-
           <RowFormInputField
             row="col-md-4"
             col1="col-md-3"
@@ -475,18 +555,23 @@ const Add: React.FC = () => {
             error={errors.localOrigin}
             onChange={handleChange}
           />
-          <RowFormCheckField
+          <RowFormTableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-9"
             label="Port of Destination"
-            isDefault={true}
             name="portName"
-            inputValue={formData.portName}
+            url="/ports"
+            columns={codeNameColumns}
+            value={formData.portName}
             error={errors.portName}
             required
-            onChange={handleChange}
-            click={() => onChangeSelect("port", formData.portName)}
+            onSelect={(item) =>
+              setFields({
+                portName: item?.name ?? "",
+                portCode: item?.code ?? "",
+              })
+            }
           />
           <RowFormSelectField
             row="col-md-4"
@@ -501,7 +586,6 @@ const Add: React.FC = () => {
             isLoading={false}
             formData={formData}
           />
-
           <RowFormSelectField
             row="col-md-4"
             col1="col-md-3"
@@ -567,19 +651,23 @@ const Add: React.FC = () => {
             isLoading={false}
             formData={formData}
           />
-          <RowFormCheckField
+          <RowFormTableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-9"
-            isDefault={true}
             label="Cargo"
             name="cargoName"
-            inputValue={formData.cargoName}
+            url="/cargo"
+            columns={codeNameColumns}
+            value={formData.cargoName}
             error={errors.cargoName}
-            onChange={handleChange}
-            click={() => onChangeSelect("cargo", formData.cargoName)}
+            onSelect={(item) =>
+              setFields({
+                cargoName: item?.name ?? "",
+                cargoCode: item?.code ?? "",
+              })
+            }
           />
-
           <RowFormSelectField
             row="col-md-4"
             col1="col-md-3"
@@ -618,19 +706,23 @@ const Add: React.FC = () => {
             required
             onChange={handleChange}
           />
-
-          <RowFormCheckField
+          <RowFormTableSelectField
             row="col-md-4"
             col1="col-md-3"
             col2="col-md-9"
             label="Liner"
-            isDefault={true}
             name="linerName"
-            required
-            inputValue={formData.linerName}
+            url="/liners"
+            columns={linerColumns}
+            value={formData.linerName}
             error={errors.linerName}
-            onChange={handleChange}
-            click={() => onChangeSelect("liner", formData.linerName)}
+            required
+            onSelect={(item) =>
+              setFields({
+                linerName: item?.agentName ?? "",
+                linerCode: item?.partyCode ?? "",
+              })
+            }
           />
           <RowFormInputField
             row="col-md-4"
@@ -644,8 +736,6 @@ const Add: React.FC = () => {
             error={errors.linerCode}
             onChange={handleChange}
           />
-          {/* <RowFormInputField row="col-md-4" col1="col-md-3" col2="col-md-9" label="EIR" name="eir" type="stupr" max={20} inputValue={formData.eir} error={errors.eir} onChange={handleChange} /> */}
-
           <RowFormSelectField
             row="col-md-4"
             col1="col-md-3"
@@ -685,7 +775,6 @@ const Add: React.FC = () => {
             isLoading={false}
             formData={formData}
           />
-
           <RowFormSelectField
             row="col-md-4"
             col1="col-md-3"
@@ -700,6 +789,7 @@ const Add: React.FC = () => {
             formData={formData}
           />
         </div>
+
         <div className="d-flex gap-3 justify-content-end">
           <button
             type="button"
@@ -709,31 +799,17 @@ const Add: React.FC = () => {
           >
             Back to Search Page
           </button>
-
           <button
             type="submit"
             className={`btn btn-success btn-sm px-4 custom-form-control position-relative ${submitting ? "loading" : ""}`}
             disabled={submitting}
-            style={{
-              minWidth: "100px",
-            }}
+            style={{ minWidth: "100px" }}
           >
             {submitting && <span className="spinner-center"></span>}
             {!submitting && <span className="btn-text">Submit</span>}
           </button>
         </div>
       </form>
-
-      {modal && (
-        <CommonSelectModal
-          isOpen={modal}
-          onClose={() => setModal(false)}
-          itemsPerPage={12}
-          apiRequest={apiRequest}
-          setFormData={setFormData}
-          config={config}
-        />
-      )}
     </div>
   );
 };
